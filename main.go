@@ -1,49 +1,57 @@
-
 package main
 
 import (
+	"bufio"
 	"fmt"
-	"io/ioutil"
+	"math"
 	"os"
-	"path/filepath"
 	"strings"
 )
 
 func main() {
-	dir := "."
-	if len(os.Args) > 1 {
-		dir = os.Args[1]
+	if len(os.Args) < 2 {
+		fmt.Println("Usage: complexity <source-file>")
+		return
 	}
-	files := 0
-	lines := 0
-	var sizes []int64
-	filepath.Walk(dir, func(p string, info os.FileInfo, err error) error {
-		if err != nil || info.IsDir() {
-			return nil
-		}
-		if strings.HasPrefix(info.Name(), ".") {
-			return nil
-		}
-		files++
-		lines += countLines(p)
-		sizes = append(sizes, info.Size())
-		return nil
-	})
-	fmt.Printf("files=%d lines=%d size=%d\n", files, lines, sum(sizes))
-}
-
-func countLines(p string) int {
-	b, err := ioutil.ReadFile(p)
+	f, err := os.Open(os.Args[1])
 	if err != nil {
-		return 0
+		fmt.Println("Error:", err)
+		return
 	}
-	return strings.Count(string(b), "\n") + 1
-}
-
-func sum(xs []int64) int64 {
-	var s int64
-	for _, x := range xs {
-		s += x
+	defer f.Close()
+	scanner := bufio.NewScanner(f)
+	funcCount := 0
+	maxDepth := 0
+	currentDepth := 0
+	totalLines := 0
+	for scanner.Scan() {
+		line := scanner.Text()
+		totalLines++
+		trimmed := strings.TrimSpace(line)
+		if strings.HasPrefix(trimmed, "func ") {
+			funcCount++
+		}
+		depth := strings.Count(line, "\t")
+		if depth > maxDepth {
+			maxDepth = depth
+		}
+		if strings.Contains(trimmed, "if ") || strings.Contains(trimmed, "for ") || strings.Contains(trimmed, "switch ") {
+			currentDepth++
+		}
 	}
-	return s
+	complexity := float64(funcCount) * math.Log(float64(totalLines+1)) * float64(maxDepth+1)
+	fmt.Println("Code Complexity Analysis")
+	fmt.Println("=======================")
+	fmt.Printf("Functions:      %d\n", funcCount)
+	fmt.Printf("Total lines:    %d\n", totalLines)
+	fmt.Printf("Max depth:      %d\n", maxDepth)
+	fmt.Printf("Branches:       %d\n", currentDepth)
+	fmt.Printf("Complexity:     %.1f\n", complexity)
+	if complexity > 50 {
+		fmt.Println("Rating: HIGH - Consider refactoring")
+	} else if complexity > 20 {
+		fmt.Println("Rating: MEDIUM - Acceptable")
+	} else {
+		fmt.Println("Rating: LOW - Clean code")
+	}
 }
